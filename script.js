@@ -16,7 +16,7 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
 })[character]);
 const TECH_REQUEST_IMAGES = {
   computer: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=1000&auto=format&fit=crop',
-  playstation: 'assets/playstation-console.svg'
+  playstation: 'assets/playstation-console.png'
 };
 
 function createIPhoneProduct(id, name, price, storage = null) {
@@ -101,8 +101,8 @@ const CATALOG = {
     oldPrice: null,
     cat: 'Ordinateurs & PlayStation',
     category: 'electronique',
-    img: TECH_REQUEST_IMAGES.computer,
-    gallery: [TECH_REQUEST_IMAGES.computer],
+    img: TECH_REQUEST_IMAGES.playstation,
+    gallery: [TECH_REQUEST_IMAGES.playstation, TECH_REQUEST_IMAGES.computer],
     desc: 'Choisissez un ordinateur ou une PlayStation, puis envoyez directement votre demande à B-STORE sur WhatsApp.',
     features: ['Ordinateurs : HP, Acer, Asus, Lenovo et Dell', 'Consoles : PlayStation 3, 4 et 5', 'Prix et disponibilité confirmés sur WhatsApp']
   },
@@ -854,7 +854,7 @@ function setupProductPage() {
           <select class="product-select" id="techCategory" required>
             <option value="">Choisir une catégorie</option>
             <option value="computer">Ordinateur</option>
-            <option value="playstation">PlayStation</option>
+            <option value="playstation" selected>PlayStation</option>
           </select>
         </div>
         <div class="product-info__options">
@@ -965,7 +965,7 @@ function setupProductPage() {
     const categorySelect = document.getElementById('techCategory');
     const modelSelect = document.getElementById('techModel');
     const detailsInput = document.getElementById('techDetails');
-    categorySelect?.addEventListener('change', () => {
+    const updateTechImage = () => {
       const isComputer = categorySelect.value === 'computer';
       const options = isComputer
         ? ['HP', 'Acer', 'Asus', 'Lenovo', 'Dell']
@@ -978,7 +978,9 @@ function setupProductPage() {
         mainImg.src = TECH_REQUEST_IMAGES[categorySelect.value];
         mainImg.alt = isComputer ? 'Ordinateur portable' : 'Console de jeu';
       }
-    });
+    };
+    categorySelect?.addEventListener('change', updateTechImage);
+    if (categorySelect?.value) updateTechImage();
 
     document.getElementById('sendTechRequest')?.addEventListener('click', () => {
       if (!categorySelect?.value || !modelSelect?.value) {
