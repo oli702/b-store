@@ -789,7 +789,7 @@ function setupProductPage() {
   }
   const phoneDisplayOrder = ['p14', 'p15', 'p16', 'p17', 'p18', 'p19', 'p20', 'p21', 'p3', 'p25', 'p22', 'p24', 'p23', 'p26', 'p27', 'p28']
     .filter((phoneId) => !inactiveLegacyProducts.has(phoneId));
-  const jerseyTeams = ['Paris Saint-Germain (PSG)', 'FC Barcelone', 'Bayern Munich', 'Manchester United', 'Manchester City', 'Chelsea', 'Atlético Madrid'];
+  const jerseyTeams = ['Paris Saint-Germain (PSG)', 'FC Barcelone','Real Madrid', 'Bayern Munich', 'Manchester United', 'Manchester City', 'Chelsea', 'Atlético Madrid','Bayern Munich','Arsenal','Juventus','Liverpool','AC Milan','Inter Milan','Borussia Dortmund','Tottenham Hotspur','AS Roma','Olympique de Marseille','Olympique Lyonnais','AS Monaco','LOSC Lille','Stade Rennais FC','OGC Nice','FC Nantes','RC Lens'];
   let selectedJerseyTeam = jerseyTeams[0];
   let selectedJerseyType = 'Simple';
   let selectedJerseyPrice = Number(product.price);
