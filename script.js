@@ -6,6 +6,8 @@
 
 const formatPrice = (n) => Number(n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' FCFA';
 const SHIPPING_FEE = 2000;
+const SHOE_DISCOUNT_RATE = 0.15;
+const SHOE_PROMOTION_END = Date.parse('2026-12-31T00:00:00Z');
 const IPHONE_IMAGE = 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800&auto=format&fit=crop';
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;',
@@ -18,6 +20,31 @@ const TECH_REQUEST_IMAGES = {
   computer: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=1000&auto=format&fit=crop',
   playstation: 'assets/playstation-console.png'
 };
+
+function getPriceDetails(product) {
+  const price = Number(product.price) || 0;
+  const isShoeDiscount = Date.now() < SHOE_PROMOTION_END && product.category === 'chaussures' && price > 0;
+  return {
+    price: isShoeDiscount ? Math.round(price * (1 - SHOE_DISCOUNT_RATE)) : price,
+    oldPrice: isShoeDiscount ? price : product.oldPrice,
+    isShoeDiscount
+  };
+}
+
+function renderProductPrice(product, suffix = '') {
+  const { price, oldPrice, isShoeDiscount } = getPriceDetails(product);
+  return `<strong>${formatPrice(price)}${suffix}</strong>${oldPrice ? ` <s>${formatPrice(oldPrice)}${suffix}</s>` : ''}${isShoeDiscount ? ' <span class="price-discount">−15 %</span>' : ''}`;
+}
+
+function updateProductCardPrice(card, product) {
+  const priceElement = card.querySelector('.product-card__price');
+  if (priceElement) {
+    const price = Number(product.price) || 0;
+    priceElement.innerHTML = price > 0
+      ? renderProductPrice(product, product.category === 'chaussures' ? ' / paire' : '')
+      : 'Prix sur demande';
+  }
+}
 
 function createIPhoneProduct(id, name, price, storage = null) {
   return {
@@ -303,7 +330,7 @@ function renderManagedProductCard(product) {
       <div class="product-card__body">
         <span class="product-card__cat">${escapeHtml(product.cat)}</span>
         <h3><a href="produit.html?id=${encodeURIComponent(product.id)}">${escapeHtml(product.name)}</a></h3>
-        <div class="product-card__price"><strong>${formatPrice(product.price)}</strong></div>
+        <div class="product-card__price">${renderProductPrice(product, product.category === 'chaussures' ? ' / paire' : '')}</div>
         <div class="product-card__actions">
           <a href="produit.html?id=${encodeURIComponent(product.id)}" class="btn btn--primary btn--sm">Voir le produit</a>
         </div>
@@ -376,8 +403,7 @@ function applyLegacyProductOverrides(rows) {
         image.src = imageUrl.href;
         image.alt = row.name;
       }
-      const price = card.querySelector('.product-card__price strong');
-      if (price) price.textContent = Number(row.price) > 0 ? formatPrice(row.price) : 'Prix sur demande';
+      updateProductCardPrice(card, product || { price: Number(row.price), category: row.category });
       card.querySelectorAll('a[href*="produit.html?id="]').forEach((link) => {
         link.href = `produit.html?id=${encodeURIComponent(productId)}`;
       });
@@ -407,6 +433,16 @@ function applyLegacyProductOverrides(rows) {
       inactiveLegacyProducts.add('iphone-catalog');
     }
   }
+}
+
+function applyHomepageProductPrices() {
+  document.querySelectorAll('#productsGrid > .product-card[data-id]').forEach((card) => {
+    const product = CATALOG[card.dataset.id] || {
+      price: Number(card.dataset.price) || 0,
+      category: card.dataset.cat
+    };
+    if (product.category === 'chaussures') updateProductCardPrice(card, product);
+  });
 }
 
 async function loadManagedProducts() {
@@ -468,7 +504,20 @@ const Cart = {
 
   load() {
     try {
-      return JSON.parse(localStorage.getItem(this.key)) || [];
+      const items = JSON.parse(localStorage.getItem(this.key)) || [];
+      return items.map((item) => {
+        const catalogProduct = CATALOG[item.id];
+        const category = catalogProduct?.category || item.category;
+        if (category !== 'chaussures') return item;
+
+        const originalPrice = Number(item.originalPrice ?? catalogProduct?.price ?? item.price) || 0;
+        return {
+          ...item,
+          category,
+          originalPrice,
+          price: getPriceDetails({ price: originalPrice, category }).price
+        };
+      });
     } catch {
       return [];
     }
@@ -483,6 +532,8 @@ const Cart = {
     const items = this.load();
     const key = [product.id, size, color].filter(Boolean).join('__');
     const existing = items.find((item) => item.key === key);
+    const category = product.category || CATALOG[product.id]?.category;
+    const originalPrice = Number(product.price) || 0;
     if (existing) {
       existing.qty += qty;
     } else {
@@ -490,7 +541,8 @@ const Cart = {
         key,
         id: product.id,
         name: product.name,
-        price: Number(product.price) || 0,
+        price: getPriceDetails({ price: originalPrice, category }).price,
+        ...(category === 'chaussures' ? { category, originalPrice } : {}),
         img: product.img,
         size: size || null,
         sizeLabel: size ? sizeLabel : null,
@@ -560,6 +612,16 @@ function renderCartOptions(item) {
   `).join('');
 }
 
+function renderCartItemPrice(item, includeQuantity = false) {
+  const quantity = Number(item.qty) || 0;
+  const salePrice = `${includeQuantity ? `${quantity} × ` : ''}${formatPrice(item.price)}`;
+  const originalPrice = Number(item.originalPrice) || 0;
+  if (item.category !== 'chaussures' || originalPrice <= Number(item.price)) return salePrice;
+
+  const oldPrice = `${includeQuantity ? `${quantity} × ` : ''}${formatPrice(originalPrice)}`;
+  return `${salePrice} <s>${oldPrice}</s> <span class="price-discount">−15 %</span>`;
+}
+
 function renderCartBody() {
   const body = document.getElementById('cartBody');
   if (!body) return;
@@ -583,7 +645,7 @@ function renderCartBody() {
       <div class="cart-item__info">
         <h4>${escapeHtml(item.name)}</h4>
         ${renderCartOptions(item)}
-        <div class="cart-item__price">${formatPrice(item.price)}</div>
+        <div class="cart-item__price">${renderCartItemPrice(item)}</div>
       </div>
       <div class="cart-item__controls">
         <div class="qty-controls">
@@ -637,7 +699,7 @@ function renderCheckout() {
         <h4>${escapeHtml(item.name)}</h4>
         ${renderCartOptions(item)}
         <div class="cart-item__controls">
-          <div class="cart-item__price">${item.qty} × ${formatPrice(item.price)}</div>
+          <div class="cart-item__price">${renderCartItemPrice(item, true)}</div>
         </div>
       </div>
     </div>
@@ -710,6 +772,7 @@ function setupAddToCart() {
         id: card.dataset.id,
         name: card.dataset.name,
         price: Number(card.dataset.price) || 0,
+        category: card.dataset.cat,
         img: card.dataset.img
       };
 
@@ -798,6 +861,12 @@ function setupProductPage() {
   const productColors = product.colors || [];
   let selectedSize = productSizes[0] || null;
   let selectedColor = productColors[0] || null;
+  const priceDetails = getPriceDetails(product);
+  const productFeatures = product.features.map((feature) => (
+    priceDetails.isShoeDiscount && /^Prix (?:unitaire|communiqué) :/.test(feature)
+      ? `Prix promotionnel : ${formatPrice(priceDetails.price)} (−15 %)`
+      : feature
+  ));
 
   const crumb = document.getElementById('crumbName');
   if (crumb) crumb.textContent = isPhoneCatalog ? 'Téléphones iPhone' : product.name;
@@ -820,8 +889,9 @@ function setupProductPage() {
       <p class="product-info__availability"><span></span> ${isTechRequest ? 'Demande de prix et disponibilité' : isPhoneCatalog || isJerseyCatalog || product.managed ? 'Disponibilité à confirmer' : 'Disponible à la commande'}</p>
       ${isTechRequest ? '' : `
         <div class="product-info__price">
-          <strong id="detailPrice">${formatPrice(product.price)}</strong>
-          ${product.oldPrice ? `<s>${formatPrice(product.oldPrice)}</s>` : ''}
+          <strong id="detailPrice">${formatPrice(priceDetails.price)}</strong>
+          ${priceDetails.oldPrice ? `<s>${formatPrice(priceDetails.oldPrice)}</s>` : ''}
+          ${priceDetails.isShoeDiscount ? '<span class="price-discount">−15 %</span>' : ''}
         </div>
       `}
       <p class="product-info__desc">${isTechRequest
@@ -931,7 +1001,7 @@ function setupProductPage() {
       `}
 
       <ul class="product-features" id="productFeatures">
-        ${product.features.map((feature) => `<li>${escapeHtml(feature)}</li>`).join('')}
+        ${productFeatures.map((feature) => `<li>${escapeHtml(feature)}</li>`).join('')}
       </ul>
     </div>
   `;
@@ -1081,6 +1151,7 @@ function setupProductPage() {
           id: selectedPhone.id,
           name: selectedPhone.name,
           price: selectedPhone.price,
+          category: selectedPhone.category,
           img: selectedColor?.img || selectedPhone.img,
           stock: selectedPhone.stock
         };
@@ -1128,8 +1199,7 @@ function renderRelated(current) {
         <span class="product-card__cat">${escapeHtml(product.cat)}</span>
         <h3><a href="produit.html?id=${encodeURIComponent(product.id)}">${escapeHtml(product.name)}</a></h3>
         <div class="product-card__price">
-          <strong>${formatPrice(product.price)}</strong>
-          ${product.oldPrice ? `<s>${formatPrice(product.oldPrice)}</s>` : ''}
+          ${renderProductPrice(product, product.category === 'chaussures' ? ' / paire' : '')}
         </div>
         <div class="product-card__actions">
           <a href="produit.html?id=${encodeURIComponent(product.id)}" class="btn btn--ghost btn--sm">Voir</a>
@@ -1334,7 +1404,9 @@ function setupCheckoutForm() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  applyHomepageProductPrices();
   loadManagedProducts().finally(() => {
+    applyHomepageProductPrices();
     setupMobileMenu();
     setupFilters();
     setupAddToCart();

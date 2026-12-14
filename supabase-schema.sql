@@ -84,6 +84,34 @@ $$;
 revoke all on function public.get_admin_products() from public;
 grant execute on function public.get_admin_products() to authenticated;
 
+create table if not exists public.product_overrides (
+  product_id text primary key check (length(trim(product_id)) between 1 and 120),
+  name text not null check (length(trim(name)) between 1 and 120),
+  category text not null check (category in ('chaussures', 'maillots', 'telephones', 'electronique')),
+  price numeric(12, 0) not null check (price >= 0),
+  image_url text not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.product_overrides enable row level security;
+
+drop policy if exists "Public can read product overrides" on public.product_overrides;
+create policy "Public can read product overrides"
+on public.product_overrides for select to anon, authenticated
+using (true);
+
+drop policy if exists "Admins can manage product overrides" on public.product_overrides;
+create policy "Admins can manage product overrides"
+on public.product_overrides for all to authenticated
+using ((select public.is_bstore_admin()))
+with check ((select public.is_bstore_admin()));
+
+revoke all on public.product_overrides from public, anon, authenticated;
+grant select on public.product_overrides to anon, authenticated;
+grant insert, update, delete on public.product_overrides to authenticated;
+
 create table if not exists public.orders (
   id bigint generated always as identity primary key,
   submission_id uuid not null unique,
