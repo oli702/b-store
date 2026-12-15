@@ -23,7 +23,10 @@ const TECH_REQUEST_IMAGES = {
 
 function getPriceDetails(product) {
   const price = Number(product.price) || 0;
-  const isShoeDiscount = Date.now() < SHOE_PROMOTION_END && product.category === 'chaussures' && price > 0;
+  const isShoeDiscount = Date.now() < SHOE_PROMOTION_END
+    && product.id === 'p7'
+    && product.category === 'chaussures'
+    && price > 0;
   return {
     price: isShoeDiscount ? Math.round(price * (1 - SHOE_DISCOUNT_RATE)) : price,
     oldPrice: isShoeDiscount ? price : product.oldPrice,
@@ -438,6 +441,7 @@ function applyLegacyProductOverrides(rows) {
 function applyHomepageProductPrices() {
   document.querySelectorAll('#productsGrid > .product-card[data-id]').forEach((card) => {
     const product = CATALOG[card.dataset.id] || {
+      id: card.dataset.id,
       price: Number(card.dataset.price) || 0,
       category: card.dataset.cat
     };
@@ -515,7 +519,7 @@ const Cart = {
           ...item,
           category,
           originalPrice,
-          price: getPriceDetails({ price: originalPrice, category }).price
+          price: getPriceDetails({ id: item.id, price: originalPrice, category }).price
         };
       });
     } catch {
@@ -541,7 +545,7 @@ const Cart = {
         key,
         id: product.id,
         name: product.name,
-        price: getPriceDetails({ price: originalPrice, category }).price,
+        price: getPriceDetails({ id: product.id, price: originalPrice, category }).price,
         ...(category === 'chaussures' ? { category, originalPrice } : {}),
         img: product.img,
         size: size || null,
