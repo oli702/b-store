@@ -7,7 +7,7 @@
 const formatPrice = (n) => Number(n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' FCFA';
 const SHIPPING_FEE = 2000;
 const SHOE_DISCOUNT_RATE = 0.15;
-const SHOE_PROMOTION_END = Date.parse('2026-12-31T00:00:00Z');
+const SHOE_PROMOTION_END = Date.parse('2026-12-15T11:00:00Z');
 const IPHONE_IMAGE = 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800&auto=format&fit=crop';
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;',
